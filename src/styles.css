@@ -1,0 +1,49 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #eef1f5; color: #18202c; }
+.app { display: grid; grid-template-rows: auto auto 1fr auto; height: 100vh; }
+
+.topbar, .ribbon-tabs, .ribbon-tools, .statusbar {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff;
+  border-bottom: 1px solid #d9e0ea; flex-wrap: wrap;
+}
+.brand { color: #1a56db; }
+.title-input { flex: 1; min-width: 180px; padding: 6px 8px; border: 1px solid #d9e0ea; border-radius: 6px; }
+button, .file-btn {
+  padding: 5px 10px; border: 1px solid #cfd8e3; border-radius: 6px;
+  background: #f8fafc; cursor: pointer; font: inherit; font-size: 13px;
+}
+button.active { background: #1a56db; color: #fff; border-color: #1a56db; }
+
+.workspace { display: grid; grid-template-columns: 220px 1fr 220px; overflow: hidden; }
+.sidebar, .rail { background: #fff; border-right: 1px solid #d9e0ea; padding: 12px; overflow: auto; }
+.rail { border-right: 0; border-left: 1px solid #d9e0ea; }
+.side-head, .doc-row { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.doc-row { margin-top: 6px; }
+.doc-pick { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row.active .doc-pick { border-color: #1a56db; font-weight: 600; }
+
+.outline { list-style: none; padding: 0; font-size: 13px; }
+.outline .h2 { padding-left: 10px; }
+.outline .h3 { padding-left: 20px; }
+
+.canvas { overflow: auto; padding: 24px; display: flex; justify-content: center; }
+.page {
+  width: 816px; min-height: 1056px; background: #fff; padding: 56px 64px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08); display: flex; flex-direction: column;
+}
+.page.landscape { width: 1056px; min-height: 816px; }
+.running { font-size: 12px; color: #64748b; min-height: 18px; }
+.editor { flex: 1; outline: none; line-height: 1.6; margin: 12px 0; }
+.editor table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.editor th, .editor td { border: 1px solid #cbd5e1; padding: 6px 8px; }
+.editor img { max-width: 100%; height: auto; }
+
+.card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; margin-bottom: 8px; font-size: 13px; }
+.statusbar { border-top: 1px solid #d9e0ea; border-bottom: 0; justify-content: space-between; font-size: 12px; }
+
+@media print {
+  .topbar, .ribbon, .sidebar, .rail, .statusbar { display: none; }
+  .workspace { display: block; }
+  .canvas { padding: 0; }
+  .page { box-shadow: none; transform: none !important; width: auto; min-height: auto; padding: 0; }
+}
