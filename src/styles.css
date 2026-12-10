@@ -374,3 +374,76 @@ button:focus-visible, .file-btn:focus-visible {
     padding: 0;
   }
 }
+.ribbon-tools select, .slides-bar select {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.slides-wrap { display: flex; flex-direction: column; overflow: hidden; padding: 16px 20px; gap: 12px; }
+.slides-bar, .present-controls { display: flex; align-items: center; gap: 8px; }
+.slides-body { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.slides-strip { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+
+.thumb {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  aspect-ratio: 16 / 9;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.thumb.active { outline: 2px solid var(--accent); }
+
+.slide-stage { display: flex; flex-direction: column; align-items: center; gap: 12px; overflow: auto; }
+.slide-card {
+  width: min(100%, 860px);
+  aspect-ratio: 16 / 9;
+  padding: 40px 48px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.theme-light { background: #ffffff; color: #1f2328; }
+.theme-navy { background: #14213d; color: #f8fafc; }
+.theme-sand { background: #f6efe2; color: #2b2620; }
+
+.slide-title, .slide-editor, .speaker-notes {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.slide-title { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.slide-editor, .slide-text { flex: 1; font-size: 20px; line-height: 1.5; resize: none; white-space: pre-wrap; }
+.speaker-notes {
+  width: min(100%, 860px);
+  min-height: 76px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+.slides-wrap.presenting {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #0f172a;
+  justify-content: center;
+}
+.slides-wrap.presenting .slides-body { display: flex; justify-content: center; align-items: center; }
+.slides-wrap.presenting .slide-card { width: min(92vw, 1120px); }
+.slides-wrap.presenting .present-controls { color: #fff; }
+.slides-wrap.presenting .present-controls button { color: #fff; border-color: #475569; }
