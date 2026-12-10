@@ -12,10 +12,20 @@ export interface DocSnapshot {
   html: string;
 }
 
-export interface DocRecord {
+export interface SlideItem {
   id: string;
   title: string;
+  body: string;
+  notes: string;
+  theme: 'light' | 'navy' | 'sand';
+}
+
+export interface DocRecord {
+  id: string;
+  kind?: 'doc' | 'deck';
+  title: string;
   html: string;
+  slides?: SlideItem[];
   header: string;
   footer: string;
   updatedAt: number;
