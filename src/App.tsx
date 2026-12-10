@@ -2,13 +2,24 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
 import { deleteDoc, listDocs, saveDoc } from './db';
 import { buildShareUrl, readShareFromHash } from './share';
+import { SlidesView, makeSlide } from './SlidesView';
 import type { DocRecord } from './types';
 
 type RibbonTab = 'Home' | 'Insert' | 'Layout' | 'Review';
 
+const FONTS = [
+  'Georgia',
+  'Inter',
+  'Arial',
+  'Times New Roman',
+  'Trebuchet MS',
+  'Courier New',
+];
+
 function makeDoc(partial?: Partial<DocRecord>): DocRecord {
   return {
     id: crypto.randomUUID(),
+    kind: 'doc',
     title: 'Untitled document',
     html: '<h1>Welcome to DoczElite</h1><p>Start typing, insert tables, or click <b>Share</b>.</p>',
     header: 'DoczElite',
@@ -27,8 +38,16 @@ function extractHeadings(html: string): { level: string; text: string }[] {
     .filter((h) => h.text.length > 0);
 }
 
-function countWords(html: string): number {
-  const parsed = new DOMParser().parseFromString(html, 'text/html');
+function countWords(doc: DocRecord | null): number {
+  if (!doc) return 0;
+  if (doc.kind === 'deck') {
+    const text = (doc.slides ?? [])
+      .map((s) => `${s.title} ${s.body}`)
+      .join(' ')
+      .trim();
+    return text ? text.split(/\s+/).length : 0;
+  }
+  const parsed = new DOMParser().parseFromString(doc.html, 'text/html');
   const text = (parsed.body.textContent ?? '').trim();
   return text ? text.split(/\s+/).length : 0;
 }
@@ -56,8 +75,10 @@ export function App() {
 
       if (shared) {
         const imported = makeDoc({
+          kind: shared.kind,
           title: `${shared.title} (Shared)`,
           html: shared.html,
+          slides: shared.slides,
           header: shared.header,
           footer: shared.footer,
         });
@@ -83,11 +104,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!editorRef.current || !activeDoc) return;
+    if (!editorRef.current || !activeDoc || activeDoc.kind === 'deck') return;
     if (editorRef.current.innerHTML !== activeDoc.html) {
       editorRef.current.innerHTML = activeDoc.html;
     }
-  }, [activeDoc?.id]);
+  }, [activeDoc?.id, activeDoc?.kind]);
 
   function updateActive(mutator: (doc: DocRecord) => DocRecord, instant = false) {
     if (!activeDoc) return;
@@ -127,6 +148,18 @@ export function App() {
     setActiveId(created.id);
   }
 
+  async function handleNewDeck() {
+    const created = makeDoc({
+      kind: 'deck',
+      title: `ElitePoint ${docs.length + 1}`,
+      html: '',
+      slides: [makeSlide(1), makeSlide(2)],
+    });
+    await saveDoc(created);
+    setDocs((prev) => [created, ...prev]);
+    setActiveId(created.id);
+  }
+
   async function handleDeleteDoc(id: string) {
     await deleteDoc(id);
     const remaining = docs.filter((d) => d.id !== id);
@@ -160,7 +193,7 @@ export function App() {
   }
 
   function handleReplaceAll() {
-    if (!activeDoc || !findText) return;
+    if (!activeDoc || activeDoc.kind === 'deck' || !findText) return;
     const html = activeDoc.html.split(findText).join(replaceText);
     if (editorRef.current) editorRef.current.innerHTML = html;
     updateActive((d) => ({ ...d, html }), true);
@@ -212,7 +245,13 @@ export function App() {
 
   function exportHtml() {
     if (!activeDoc) return;
-    const blob = new Blob([`<!doctype html><title>${activeDoc.title}</title>${activeDoc.html}`], {
+    const body =
+      activeDoc.kind === 'deck'
+        ? (activeDoc.slides ?? [])
+            .map((s) => `<section><h2>${s.title}</h2><pre>${s.body}</pre></section>`)
+            .join('')
+        : activeDoc.html;
+    const blob = new Blob([`<!doctype html><title>${activeDoc.title}</title>${body}`], {
       type: 'text/html',
     });
     const a = document.createElement('a');
@@ -224,8 +263,12 @@ export function App() {
 
   async function exportDocx() {
     if (!activeDoc) return;
-    const parsed = new DOMParser().parseFromString(activeDoc.html, 'text/html');
-    const lines = (parsed.body.innerText || '').split('\n');
+    const lines =
+      activeDoc.kind === 'deck'
+        ? (activeDoc.slides ?? []).flatMap((s) => [s.title, ...s.body.split('\n'), ''])
+        : (
+            new DOMParser().parseFromString(activeDoc.html, 'text/html').body.innerText || ''
+          ).split('\n');
     const wordDoc = new Document({
       sections: [
         {
@@ -241,8 +284,11 @@ export function App() {
     URL.revokeObjectURL(a.href);
   }
 
-  const headings = useMemo(() => extractHeadings(activeDoc?.html ?? ''), [activeDoc?.html]);
-  const words = useMemo(() => countWords(activeDoc?.html ?? ''), [activeDoc?.html]);
+  const headings = useMemo(
+    () => (activeDoc?.kind === 'deck' ? [] : extractHeadings(activeDoc?.html ?? '')),
+    [activeDoc?.kind, activeDoc?.html],
+  );
+  const words = useMemo(() => countWords(activeDoc), [activeDoc]);
   return (
     <div className="app">
       <header className="topbar">
@@ -275,6 +321,17 @@ export function App() {
         <div className="ribbon-tools">
           {tab === 'Home' && (
             <>
+              <select
+                aria-label="Font family"
+                defaultValue="Georgia"
+                onChange={(e) => exec('fontName', e.target.value)}
+              >
+                {FONTS.map((font) => (
+                  <option key={font} value={font}>
+                    {font}
+                  </option>
+                ))}
+              </select>
               <button onClick={() => exec('formatBlock', 'P')}>Normal</button>
               <button onClick={() => exec('formatBlock', 'H1')}>H1</button>
               <button onClick={() => exec('formatBlock', 'H2')}>H2</button>
@@ -364,7 +421,10 @@ export function App() {
         <aside className="sidebar">
           <div className="side-head">
             <strong>Docs</strong>
-            <button onClick={handleNewDoc}>+ New</button>
+            <div>
+              <button onClick={handleNewDoc}>+ New</button>
+              <button onClick={handleNewDeck}>+ Slides</button>
+            </div>
           </div>
 
           {docs.map((doc) => (
@@ -388,25 +448,32 @@ export function App() {
           </ul>
         </aside>
 
-        <main className="canvas">
-          <article
-            className={`page ${landscape ? 'landscape' : ''}`}
-            style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
-          >
-            <div className="running">{activeDoc?.header}</div>
-            <div
-              ref={editorRef}
-              className="editor"
-              contentEditable
-              suppressContentEditableWarning
-              onInput={(e) => {
-                const html = e.currentTarget.innerHTML;
-                updateActive((d) => ({ ...d, html }));
-              }}
-            />
-            <div className="running">{activeDoc?.footer}</div>
-          </article>
-        </main>
+        {activeDoc?.kind === 'deck' ? (
+          <SlidesView
+            slides={activeDoc.slides ?? [makeSlide(1)]}
+            onChange={(slides) => updateActive((d) => ({ ...d, slides }))}
+          />
+        ) : (
+          <main className="canvas">
+            <article
+              className={`page ${landscape ? 'landscape' : ''}`}
+              style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
+            >
+              <div className="running">{activeDoc?.header}</div>
+              <div
+                ref={editorRef}
+                className="editor"
+                contentEditable
+                suppressContentEditableWarning
+                onInput={(e) => {
+                  const html = e.currentTarget.innerHTML;
+                  updateActive((d) => ({ ...d, html }));
+                }}
+              />
+              <div className="running">{activeDoc?.footer}</div>
+            </article>
+          </main>
+        )}
 
         <aside className="rail">
           <h4>Comments</h4>
