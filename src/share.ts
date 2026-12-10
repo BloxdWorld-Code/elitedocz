@@ -1,17 +1,21 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
-import type { DocRecord } from './types';
+import type { DocRecord, SlideItem } from './types';
 
 interface SharedPayload {
+  kind?: 'doc' | 'deck';
   title: string;
   html: string;
+  slides?: SlideItem[];
   header: string;
   footer: string;
 }
 
 export function buildShareUrl(doc: DocRecord): string {
   const payload: SharedPayload = {
+    kind: doc.kind ?? 'doc',
     title: doc.title,
     html: doc.html,
+    slides: doc.slides,
     header: doc.header,
     footer: doc.footer,
   };
@@ -27,10 +31,12 @@ export function readShareFromHash(): SharedPayload | null {
     const raw = decompressFromEncodedURIComponent(hash.slice('#share='.length));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SharedPayload>;
-    if (typeof parsed.html !== 'string') return null;
+    if (typeof parsed.html !== 'string' && !Array.isArray(parsed.slides)) return null;
     return {
+      kind: parsed.kind === 'deck' ? 'deck' : 'doc',
       title: typeof parsed.title === 'string' ? parsed.title : 'Shared Document',
-      html: parsed.html,
+      html: typeof parsed.html === 'string' ? parsed.html : '',
+      slides: Array.isArray(parsed.slides) ? parsed.slides : undefined,
       header: typeof parsed.header === 'string' ? parsed.header : '',
       footer: typeof parsed.footer === 'string' ? parsed.footer : '',
     };
